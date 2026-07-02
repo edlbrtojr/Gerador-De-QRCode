@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Gerador de QR code estilizado — tudo no browser, sem enviar dados." />
+    <title>QR personalizado (local)</title>
+  </head>
+  <body>
+    <div id="app" class="layout">
+      <header class="header">
+        <h1>QR personalizado</h1>
+        <p class="lede">
+          Os dados ficam no teu computador (geração no browser). Para logos fortes, usa correção de erro
+          <strong>Q</strong> ou <strong>H</strong> e evita cobrir demasiados módulos.
+        </p>
+      </header>
+
+      <aside class="panel" aria-label="Controlos">
+        <div class="panel-head">
+          <h2>Configuração</h2>
+          <p class="hint">Ajusta conteúdo, estilo e exportação do QR.</p>
+        </div>
+
+        <label class="field">
+          <span>Tipo de conteúdo</span>
+          <select id="quickType">
+            <option value="">Manual (URL ou texto)</option>
+            <option value="instagram">Instagram</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="google-places">Google Places</option>
+            <option value="pix">Pix</option>
+            <option value="wifi">WiFi</option>
+          </select>
+        </label>
+        <p id="quickStatus" class="hint">Escolhe um tipo para gerar o conteúdo automaticamente.</p>
+
+        <fieldset id="fieldsetManual" class="fieldset">
+          <legend>Conteúdo livre</legend>
+          <label class="field">
+            <span>URL ou texto</span>
+            <textarea id="data" rows="4" spellcheck="false"></textarea>
+          </label>
+        </fieldset>
+
+        <fieldset id="fieldsetInstagram" class="fieldset quick-fieldset" hidden>
+          <legend>Instagram</legend>
+          <label class="field">
+            <span>Utilizador Instagram</span>
+            <input id="instagramUser" type="text" placeholder="nome_do_perfil" />
+          </label>
+        </fieldset>
+
+        <fieldset id="fieldsetWhatsapp" class="fieldset quick-fieldset" hidden>
+          <legend>WhatsApp</legend>
+          <div class="grid2">
+            <label class="field">
+              <span>Telefone (com DDI)</span>
+              <input id="whatsappPhone" type="text" placeholder="5511999999999" />
+            </label>
+            <label class="field">
+              <span>Mensagem (opcional)</span>
+              <input id="whatsappMessage" type="text" placeholder="Olá! Vim pelo QR." />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset id="fieldsetGooglePlaces" class="fieldset quick-fieldset" hidden>
+          <legend>Google Places</legend>
+          <label class="field">
+            <span>URL do Google Maps/Places</span>
+            <input id="googlePlacesUrl" type="text" placeholder="https://maps.app.goo.gl/..." />
+          </label>
+        </fieldset>
+
+        <fieldset id="fieldsetPix" class="fieldset quick-fieldset" hidden>
+          <legend>Pix</legend>
+          <div class="grid2">
+            <label class="field">
+              <span>Chave Pix</span>
+              <input id="pixKey" type="text" placeholder="email, telefone, CPF/CNPJ ou chave aleatória" />
+            </label>
+            <label class="field">
+              <span>Valor (opcional)</span>
+              <input id="pixAmount" type="text" inputmode="decimal" placeholder="0,00" />
+            </label>
+            <label class="field">
+              <span>Nome do recebedor</span>
+              <input id="pixName" type="text" placeholder="NOME FANTASIA" />
+            </label>
+            <label class="field">
+              <span>Cidade</span>
+              <input id="pixCity" type="text" placeholder="SAO PAULO" />
+            </label>
+            <label class="field">
+              <span>TXID (opcional)</span>
+              <input id="pixTxid" type="text" placeholder="ID da transação" />
+            </label>
+            <label class="field">
+              <span>Descrição (opcional)</span>
+              <input id="pixDescription" type="text" placeholder="Pedido 123" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset id="fieldsetWifi" class="fieldset quick-fieldset" hidden>
+          <legend>WiFi</legend>
+          <div class="grid2">
+            <label class="field">
+              <span>Nome da rede (SSID)</span>
+              <input id="wifiSsid" type="text" placeholder="MinhaRedeWiFi" />
+            </label>
+            <label class="field">
+              <span>Segurança</span>
+              <select id="wifiSecurity">
+                <option value="WPA">WPA / WPA2 / WPA3</option>
+                <option value="WEP">WEP</option>
+                <option value="nopass">Sem senha</option>
+              </select>
+            </label>
+          </div>
+          <div id="wifiPasswordWrap" class="quick-group">
+            <label class="field">
+              <span>Senha</span>
+              <input id="wifiPassword" type="text" placeholder="senha123" />
+            </label>
+          </div>
+          <label class="field checkbox">
+            <input id="wifiHidden" type="checkbox" />
+            <span>Rede oculta</span>
+          </label>
+        </fieldset>
+
+        <h3 class="section-title">Base do QR</h3>
+        <div class="grid2">
+          <label class="field">
+            <span>Tamanho (<span id="widthLabel"></span> px)</span>
+            <input id="width" type="range" min="180" max="640" step="20" />
+          </label>
+          <label class="field">
+            <span>Margem (<span id="marginLabel"></span> px)</span>
+            <input id="margin" type="range" min="0" max="32" step="1" />
+          </label>
+        </div>
+
+        <div class="grid2">
+          <label class="field">
+            <span>Correção de erro</span>
+            <select id="ecc" aria-describedby="eccHint">
+              <option value="L">L — ~7%</option>
+              <option value="M">M — ~15%</option>
+              <option value="Q">Q — ~25%</option>
+              <option value="H">H — ~30%</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Renderização</span>
+            <select id="drawType">
+              <option value="canvas">Canvas (export PNG)</option>
+              <option value="svg">SVG</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid2">
+          <label class="field">
+            <span>Forma global</span>
+            <select id="shape">
+              <option value="square">Quadrada</option>
+              <option value="circle">Circular</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Estilo dos módulos</span>
+            <select id="dotType"></select>
+          </label>
+        </div>
+
+        <div class="grid2">
+          <label class="field">
+            <span>Cor dos módulos</span>
+            <input id="dotsColor" type="color" />
+          </label>
+          <label class="field">
+            <span>Cor de fundo</span>
+            <input id="bgColor" type="color" />
+          </label>
+        </div>
+
+        <h3 class="section-title">Personalização</h3>
+        <fieldset class="fieldset">
+          <legend>Cantos da imagem (ficheiro)</legend>
+          <label class="field">
+            <span>Raio nos cantos do PNG/SVG (<span id="frameRadiusLabel">0</span> px)</span>
+            <input id="frameBorderRadius" type="range" min="0" max="64" step="2" />
+          </label>
+          <p class="hint">
+            Arredonda o retângulo da imagem gerada (pré-visualização e descargas). É independente da opção
+            «Forma global» do código QR.
+          </p>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend>Cantos (finder patterns)</legend>
+          <div class="grid2">
+            <label class="field">
+              <span>Forma do quadrado</span>
+              <select id="cornersSquareType"></select>
+            </label>
+            <label class="field">
+              <span>Cor do quadrado</span>
+              <input id="cornersSquareColor" type="color" />
+            </label>
+            <label class="field">
+              <span>Forma do ponto</span>
+              <select id="cornersDotType"></select>
+            </label>
+            <label class="field">
+              <span>Cor do ponto</span>
+              <input id="cornersDotColor" type="color" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend>Logo (opcional)</legend>
+          <label class="field">
+            <span>Ficheiro de imagem</span>
+            <input id="logo" type="file" accept="image/*" />
+          </label>
+          <div class="row">
+            <button id="clearLogo" type="button" class="btn secondary">Remover logo</button>
+          </div>
+          <label class="field checkbox">
+            <input id="hideBgDots" type="checkbox" />
+            <span>Ocultar pontos por baixo do logo</span>
+          </label>
+          <label class="field">
+            <span>Tamanho do logo (coef. <span id="imageSizeLabel"></span>)</span>
+            <input id="imageSize" type="range" min="0.15" max="0.5" step="0.05" />
+          </label>
+        </fieldset>
+
+        <p id="eccHint" class="hint">
+          Valida no telemóvel: câmara nativa, Google Lens e um leitor de terceiros. Se falhar, sobe a correção
+          de erro ou reduz o logo.
+        </p>
+
+        <div class="actions">
+          <button id="downloadPng" type="button" class="btn">Descarregar PNG</button>
+          <button id="downloadSvg" type="button" class="btn">Descarregar SVG</button>
+        </div>
+      </aside>
+
+      <main class="preview" aria-label="Pré-visualização">
+        <div class="preview-card">
+          <div class="preview-head">
+            <h2>Pré-visualização</h2>
+            <p class="hint">Atualização em tempo real.</p>
+          </div>
+          <div id="qrContainer" class="qr-frame"></div>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
