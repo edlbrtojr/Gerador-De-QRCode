@@ -14,7 +14,7 @@ import type { CornerDotType, CornerSquareType, DotType, DrawType, ErrorCorrectio
 let storedLogo: string | null = null;
 let autoLogoActive = false;
 
-/* ── Helpers DOM ── */
+/* Helpers DOM */
 
 function $(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -136,7 +136,7 @@ function syncNow(container: HTMLElement): void {
   applyPreviewFrame(container, cfg.frameBorderRadius);
 }
 
-/* ── Quick generators ── */
+/* Quick generators */
 
 const QUICK_LOGOS: Record<string, string> = {
   instagram: "/logos/instagram.svg",
@@ -290,7 +290,7 @@ function applyQuickType(container: HTMLElement): void {
   syncNow(container);
 }
 
-/* ── Init ── */
+/* Init */
 
 export function initBindings(): void {
   const container = $("qrContainer") as HTMLElement;
@@ -331,10 +331,10 @@ export function initBindings(): void {
   // Conteúdo manual
   document.getElementById("data")?.addEventListener("input", onChange);
 
-  // Tipo rápido — change dispara reestruturação completa
+  // Tipo rápido: change dispara reestruturação completa
   document.getElementById("quickType")?.addEventListener("change", () => applyQuickType(container));
 
-  // Campos de todos os geradores rápidos — input re-gera payload
+  // Campos de todos os geradores rápidos: input re-gera payload
   const quickInputIds = [
     "instagramUser",
     "whatsappPhone",
