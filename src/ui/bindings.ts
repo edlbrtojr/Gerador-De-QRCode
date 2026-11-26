@@ -18,7 +18,7 @@ let autoLogoActive = false;
 
 function $(id: string): HTMLElement {
   const el = document.getElementById(id);
-  if (!el) throw new Error(`Elemento em falta: #${id}`);
+  if (!el) throw new Error(`Elemento não encontrado: #${id}`);
   return el;
 }
 
@@ -170,7 +170,7 @@ function readChecked(id: string): boolean {
 const GENERATORS: Record<string, QuickGenerator> = {
   instagram: {
     logo: QUICK_LOGOS.instagram,
-    statusEmpty: "Preenche o utilizador do Instagram para gerar o link.",
+    statusEmpty: "Preencha o usuário do Instagram para gerar o link.",
     statusReady: "Link do Instagram gerado e aplicado ao QR.",
     build() {
       const user = normalizeInstagramUser(readVal("instagramUser"));
@@ -181,7 +181,7 @@ const GENERATORS: Record<string, QuickGenerator> = {
 
   whatsapp: {
     logo: QUICK_LOGOS.whatsapp,
-    statusEmpty: "Preenche o telefone com DDI para gerar o link do WhatsApp.",
+    statusEmpty: "Preencha o telefone com DDI para gerar o link do WhatsApp.",
     statusReady: "Link do WhatsApp gerado e aplicado ao QR.",
     build() {
       const phone = readVal("whatsappPhone").replace(/\D/g, "");
@@ -194,7 +194,7 @@ const GENERATORS: Record<string, QuickGenerator> = {
 
   "google-places": {
     logo: QUICK_LOGOS["google-places"],
-    statusEmpty: "Cola a URL do Google Maps/Places para gerar o QR.",
+    statusEmpty: "Cole a URL do Google Maps/Places para gerar o QR.",
     statusReady: "Link do Google Places aplicado ao QR.",
     build() {
       const url = readVal("googlePlacesUrl").trim();
@@ -205,7 +205,7 @@ const GENERATORS: Record<string, QuickGenerator> = {
 
   pix: {
     logo: QUICK_LOGOS.pix,
-    statusEmpty: "Preenche chave, nome e cidade para gerar o Pix.",
+    statusEmpty: "Preencha chave, nome e cidade para gerar o Pix.",
     statusReady: "Payload Pix gerado e aplicado ao QR.",
     build() {
       return buildPixPayload({
@@ -221,7 +221,7 @@ const GENERATORS: Record<string, QuickGenerator> = {
 
   wifi: {
     logo: QUICK_LOGOS.wifi,
-    statusEmpty: "Preenche o nome da rede (SSID) para gerar o QR WiFi.",
+    statusEmpty: "Preencha o nome da rede (SSID) para gerar o QR WiFi.",
     statusReady: "QR WiFi gerado e aplicado.",
     build() {
       return buildWifiPayload({
@@ -262,7 +262,7 @@ function applyQuickType(container: HTMLElement): void {
       storedLogo = null;
       autoLogoActive = false;
     }
-    if (status) status.textContent = "Modo manual ativo. Escreve URL ou texto no campo abaixo.";
+    if (status) status.textContent = "Modo manual ativo. Digite uma URL ou texto no campo abaixo.";
     syncNow(container);
     return;
   }

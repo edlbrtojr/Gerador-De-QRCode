@@ -41,7 +41,11 @@ function tlv(id: string, value: string): string {
   return `${id}${len}${value}`;
 }
 
-function crc16Ccitt(payload: string): string {
+/**
+ * CRC16-CCITT-FALSE (polinômio 0x1021, valor inicial 0xFFFF), exigido pelo campo 63
+ * do BR Code (Manual de Padrões para Iniciação do Pix, BCB). Exportado para teste.
+ */
+export function crc16Ccitt(payload: string): string {
   let crc = 0xffff;
   for (let i = 0; i < payload.length; i += 1) {
     crc ^= payload.charCodeAt(i) << 8;

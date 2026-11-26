@@ -1,19 +1,29 @@
 {
-  "name": "qr-custom-local",
+  "name": "gerador-de-qrcode",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Gerador de QR Code personalizado que roda 100% no navegador: Pix, WiFi, WhatsApp, Instagram e links, com exportação em PNG e SVG.",
+  "license": "MIT",
+  "author": "Edilberto Júnior",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/edlbrtojr/Gerador-De-QRCode.git"
+  },
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.ts\""
   },
   "devDependencies": {
     "typescript": "~6.0.2",
     "vite": "^8.0.10"
   },
   "dependencies": {
-    "qr-code-styling": "^1.9.2",
-    "qrcode-generator": "^2.0.4"
+    "qr-code-styling": "^1.9.2"
   }
 }

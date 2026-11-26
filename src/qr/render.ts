@@ -52,7 +52,7 @@ function toOptions(cfg: QrAppConfig): Options {
 }
 
 /**
- * Recria o QR no contentor quando é preciso limpar estado interno
+ * Recria o QR no contêiner quando é preciso limpar estado interno
  * (ex.: remover imagem após ter estado definida).
  */
 function recreate(container: HTMLElement, cfg: QrAppConfig): void {
@@ -78,13 +78,6 @@ export function syncQr(container: HTMLElement, cfg: QrAppConfig): void {
 
   qr.update(toOptions(cfg));
   hadImage = hasImage;
-}
-
-export function forceRecreate(container: HTMLElement, cfg: QrAppConfig): void {
-  container.replaceChildren();
-  qr = null;
-  hadImage = false;
-  syncQr(container, cfg);
 }
 
 export async function downloadPng(
