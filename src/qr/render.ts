@@ -80,37 +80,41 @@ export function syncQr(container: HTMLElement, cfg: QrAppConfig): void {
   hadImage = hasImage;
 }
 
+/** PNG do QR atual, já com os cantos arredondados quando pedido. Requer a prévia em canvas. */
+export async function getPngBlob(frameBorderRadius = 0): Promise<Blob | null> {
+  if (!qr) return null;
+  const raw = await qr.getRawData("png");
+  if (!raw || !(raw instanceof Blob)) return null;
+  return frameBorderRadius > 0 ? roundedPngBlob(raw, frameBorderRadius) : raw;
+}
+
 export async function downloadPng(
   name = "qr-code",
   frameBorderRadius = 0,
-): Promise<void> {
-  if (!qr) return;
-  if (frameBorderRadius <= 0) {
-    await qr.download({ name, extension: "png" });
-    return;
-  }
-  const raw = await qr.getRawData("png");
-  if (!raw || !(raw instanceof Blob)) return;
-  const rounded = await roundedPngBlob(raw, frameBorderRadius);
-  triggerBlobDownload(rounded, `${name}.png`);
+): Promise<boolean> {
+  const blob = await getPngBlob(frameBorderRadius);
+  if (!blob) return false;
+  triggerBlobDownload(blob, `${name}.png`);
+  return true;
 }
 
 export async function downloadSvg(
   name = "qr-code",
   frameBorderRadius = 0,
   pixelSize?: number,
-): Promise<void> {
-  if (!qr) return;
+): Promise<boolean> {
+  if (!qr) return false;
   if (frameBorderRadius <= 0) {
     await qr.download({ name, extension: "svg" });
-    return;
+    return true;
   }
   const raw = await qr.getRawData("svg");
-  if (!raw) return;
+  if (!raw) return false;
   const text = raw instanceof Blob ? await raw.text() : "";
-  if (!text) return;
+  if (!text) return false;
   const size = pixelSize ?? 300;
   const processed = injectSvgOuterRoundClip(text, frameBorderRadius, size, size);
   const blob = new Blob([processed], { type: "image/svg+xml;charset=utf-8" });
   triggerBlobDownload(blob, `${name}.svg`);
+  return true;
 }

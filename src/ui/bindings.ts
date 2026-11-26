@@ -6,9 +6,10 @@ import {
   dotTypes,
   type QrAppConfig,
 } from "../qr/config";
-import { downloadPng, downloadSvg, syncQr } from "../qr/render";
+import { downloadPng, downloadSvg, getPngBlob, syncQr } from "../qr/render";
 import { buildPixPayload } from "../qr/pix";
 import { buildWifiPayload, type WifiPayloadInput } from "../qr/wifi";
+import { showToast } from "./toast";
 import type { CornerDotType, CornerSquareType, DotType, DrawType, ErrorCorrectionLevel, ShapeType } from "qr-code-styling";
 
 let storedLogo: string | null = null;
@@ -16,135 +17,149 @@ let autoLogoActive = false;
 
 /* Helpers DOM */
 
-function $(id: string): HTMLElement {
+function $<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Elemento não encontrado: #${id}`);
-  return el;
+  return el as T;
 }
 
-function readConfig(): QrAppConfig {
-  const data = (document.getElementById("data") as HTMLTextAreaElement).value;
-  const width = Number((document.getElementById("width") as HTMLInputElement).value);
-  const margin = Number((document.getElementById("margin") as HTMLInputElement).value);
-  const ecc = (document.getElementById("ecc") as HTMLSelectElement).value as ErrorCorrectionLevel;
-  const drawType = (document.getElementById("drawType") as HTMLSelectElement).value as DrawType;
-  const shape = (document.getElementById("shape") as HTMLSelectElement).value as ShapeType;
-  const dotType = (document.getElementById("dotType") as HTMLSelectElement).value as DotType;
-  const dotsColor = (document.getElementById("dotsColor") as HTMLInputElement).value;
-  const backgroundColor = (document.getElementById("bgColor") as HTMLInputElement).value;
-  const cornersSquareType = (document.getElementById("cornersSquareType") as HTMLSelectElement)
-    .value as CornerSquareType;
-  const cornersSquareColor = (document.getElementById("cornersSquareColor") as HTMLInputElement).value;
-  const cornersDotType = (document.getElementById("cornersDotType") as HTMLSelectElement).value as CornerDotType;
-  const cornersDotColor = (document.getElementById("cornersDotColor") as HTMLInputElement).value;
-  const hideBackgroundDots = (document.getElementById("hideBgDots") as HTMLInputElement).checked;
-  const imageSize = Number((document.getElementById("imageSize") as HTMLInputElement).value);
-  const frameBorderRadius = Number((document.getElementById("frameBorderRadius") as HTMLInputElement).value);
+const input = (id: string) => $<HTMLInputElement>(id);
+const select = (id: string) => $<HTMLSelectElement>(id);
 
+function readConfig(): QrAppConfig {
   return {
     ...defaultConfig,
-    data,
-    width,
-    margin,
-    errorCorrectionLevel: ecc,
-    drawType,
-    shape,
-    dotType,
-    dotsColor,
-    backgroundColor,
-    cornersSquareType,
-    cornersSquareColor,
-    cornersDotType,
-    cornersDotColor,
-    hideBackgroundDots,
-    imageSize,
-    frameBorderRadius,
+    data: $<HTMLTextAreaElement>("data").value,
+    width: Number(input("width").value),
+    margin: Number(input("margin").value),
+    errorCorrectionLevel: select("ecc").value as ErrorCorrectionLevel,
+    drawType: select("drawType").value as DrawType,
+    shape: select("shape").value as ShapeType,
+    dotType: select("dotType").value as DotType,
+    dotsColor: input("dotsColor").value,
+    backgroundColor: input("bgColor").value,
+    cornersSquareType: select("cornersSquareType").value as CornerSquareType,
+    cornersSquareColor: input("cornersSquareColor").value,
+    cornersDotType: select("cornersDotType").value as CornerDotType,
+    cornersDotColor: input("cornersDotColor").value,
+    hideBackgroundDots: input("hideBgDots").checked,
+    imageSize: Number(input("imageSize").value),
+    frameBorderRadius: Number(input("frameBorderRadius").value),
     imageDataUrl: storedLogo,
   };
 }
 
+/** Nomes em pt-BR para os tipos da qr-code-styling; um tipo novo da lib sem entrada aqui aparece com o nome original. */
+const STYLE_LABELS: Record<string, string> = {
+  square: "Quadrado",
+  dots: "Pontos",
+  dot: "Círculo",
+  rounded: "Arredondado",
+  "extra-rounded": "Bem arredondado",
+  classy: "Elegante",
+  "classy-rounded": "Elegante arredondado",
+};
+
 function fillSelect(id: string, values: readonly string[]): void {
-  const sel = document.getElementById(id) as HTMLSelectElement;
-  sel.replaceChildren();
-  for (const v of values) {
-    const opt = document.createElement("option");
-    opt.value = v;
-    opt.textContent = v;
-    sel.appendChild(opt);
-  }
+  const sel = select(id);
+  sel.replaceChildren(
+    ...values.map((v) => {
+      const opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = STYLE_LABELS[v] ?? v;
+      return opt;
+    }),
+  );
 }
 
 function applyConfigToForm(cfg: QrAppConfig): void {
-  (document.getElementById("data") as HTMLTextAreaElement).value = cfg.data;
-  (document.getElementById("width") as HTMLInputElement).value = String(cfg.width);
-  (document.getElementById("margin") as HTMLInputElement).value = String(cfg.margin);
-  (document.getElementById("ecc") as HTMLSelectElement).value = cfg.errorCorrectionLevel;
-  (document.getElementById("drawType") as HTMLSelectElement).value = cfg.drawType;
-  (document.getElementById("shape") as HTMLSelectElement).value = cfg.shape;
-  (document.getElementById("dotType") as HTMLSelectElement).value = cfg.dotType;
-  (document.getElementById("dotsColor") as HTMLInputElement).value = cfg.dotsColor;
-  (document.getElementById("bgColor") as HTMLInputElement).value = cfg.backgroundColor;
-  (document.getElementById("cornersSquareType") as HTMLSelectElement).value = cfg.cornersSquareType;
-  (document.getElementById("cornersSquareColor") as HTMLInputElement).value = cfg.cornersSquareColor;
-  (document.getElementById("cornersDotType") as HTMLSelectElement).value = cfg.cornersDotType;
-  (document.getElementById("cornersDotColor") as HTMLInputElement).value = cfg.cornersDotColor;
-  (document.getElementById("hideBgDots") as HTMLInputElement).checked = cfg.hideBackgroundDots;
-  (document.getElementById("imageSize") as HTMLInputElement).value = String(cfg.imageSize);
-  (document.getElementById("frameBorderRadius") as HTMLInputElement).value = String(cfg.frameBorderRadius);
+  $<HTMLTextAreaElement>("data").value = cfg.data;
+  input("width").value = String(cfg.width);
+  input("margin").value = String(cfg.margin);
+  select("ecc").value = cfg.errorCorrectionLevel;
+  select("drawType").value = cfg.drawType;
+  select("shape").value = cfg.shape;
+  select("dotType").value = cfg.dotType;
+  input("dotsColor").value = cfg.dotsColor;
+  input("bgColor").value = cfg.backgroundColor;
+  select("cornersSquareType").value = cfg.cornersSquareType;
+  input("cornersSquareColor").value = cfg.cornersSquareColor;
+  select("cornersDotType").value = cfg.cornersDotType;
+  input("cornersDotColor").value = cfg.cornersDotColor;
+  input("hideBgDots").checked = cfg.hideBackgroundDots;
+  input("imageSize").value = String(cfg.imageSize);
+  input("frameBorderRadius").value = String(cfg.frameBorderRadius);
   storedLogo = cfg.imageDataUrl;
-  (document.getElementById("logo") as HTMLInputElement).value = "";
+  input("logo").value = "";
 }
 
+/* Rótulos, sliders e paletas refletem o estado atual */
+
 function updateLabels(cfg: QrAppConfig): void {
-  const w = document.getElementById("widthLabel");
-  const m = document.getElementById("marginLabel");
-  const i = document.getElementById("imageSizeLabel");
-  const f = document.getElementById("frameRadiusLabel");
-  if (w) w.textContent = String(cfg.width);
-  if (m) m.textContent = String(cfg.margin);
-  if (i) i.textContent = cfg.imageSize.toFixed(2);
-  if (f) f.textContent = String(cfg.frameBorderRadius);
+  $("widthLabel").textContent = `${cfg.width} px`;
+  $("marginLabel").textContent = `${cfg.margin} px`;
+  $("imageSizeLabel").textContent = `${Math.round(cfg.imageSize * 100)}%`;
+  $("frameRadiusLabel").textContent = `${cfg.frameBorderRadius} px`;
+  $("dotsColorHex").textContent = cfg.dotsColor;
+  $("bgColorHex").textContent = cfg.backgroundColor;
+  $("cornersSquareColorHex").textContent = cfg.cornersSquareColor;
+  $("cornersDotColorHex").textContent = cfg.cornersDotColor;
+
+  for (const range of document.querySelectorAll<HTMLInputElement>('input[type="range"]')) {
+    const min = Number(range.min);
+    const max = Number(range.max);
+    const pct = ((Number(range.value) - min) / (max - min)) * 100;
+    range.style.setProperty("--fill", `${pct}%`);
+  }
+
+  for (const preset of document.querySelectorAll<HTMLButtonElement>(".preset")) {
+    const { fg, corner, bg } = preset.dataset;
+    const match =
+      fg === cfg.dotsColor &&
+      fg === cfg.cornersDotColor &&
+      corner === cfg.cornersSquareColor &&
+      bg === cfg.backgroundColor;
+    preset.setAttribute("aria-pressed", String(match));
+  }
 }
 
 function applyPreviewFrame(container: HTMLElement, radiusPx: number): void {
-  if (radiusPx <= 0) {
-    container.style.borderRadius = "";
-    container.style.overflow = "";
-    return;
-  }
-  container.style.borderRadius = `${radiusPx}px`;
-  container.style.overflow = "hidden";
+  const target = container.firstElementChild as HTMLElement | null;
+  if (!target) return;
+  target.style.borderRadius = radiusPx > 0 ? `${radiusPx}px` : "";
 }
 
 let debounceTimer: number | undefined;
 
-function scheduleSync(container: HTMLElement): void {
-  window.clearTimeout(debounceTimer);
-  debounceTimer = window.setTimeout(() => {
-    const cfg = readConfig();
-    updateLabels(cfg);
-    syncQr(container, cfg);
-    applyPreviewFrame(container, cfg.frameBorderRadius);
-  }, 60);
-}
-
-function syncNow(container: HTMLElement): void {
-  window.clearTimeout(debounceTimer);
+function render(container: HTMLElement): void {
   const cfg = readConfig();
   updateLabels(cfg);
   syncQr(container, cfg);
   applyPreviewFrame(container, cfg.frameBorderRadius);
 }
 
-/* Quick generators */
+function scheduleSync(container: HTMLElement): void {
+  window.clearTimeout(debounceTimer);
+  // 60 ms: arrastar um slider dispara dezenas de eventos; redesenhar todos trava a prévia em celulares fracos.
+  debounceTimer = window.setTimeout(() => render(container), 60);
+}
 
-const QUICK_LOGOS: Record<string, string> = {
-  instagram: "/logos/instagram.svg",
-  whatsapp: "/logos/whatsapp.svg",
-  "google-places": "/logos/google-maps.svg",
-  pix: "/logos/pix-svgrepo-com.svg",
-  wifi: "/logos/wifi.svg",
-};
+function syncNow(container: HTMLElement): void {
+  window.clearTimeout(debounceTimer);
+  render(container);
+}
+
+function setEmpty(empty: boolean): void {
+  $("stage").classList.toggle("is-empty", empty);
+  for (const id of ["downloadPng", "downloadSvg", "copyPng"]) {
+    $<HTMLButtonElement>(id).disabled = empty;
+  }
+}
+
+/* Geradores rápidos */
+
+// BASE_URL mantém os caminhos certos quando o app é servido num subdiretório (GitHub Pages).
+const logo = (file: string) => `${import.meta.env.BASE_URL}logos/${file}`;
 
 interface QuickGenerator {
   logo: string;
@@ -153,60 +168,46 @@ interface QuickGenerator {
   build(): string | null;
 }
 
-function normalizeInstagramUser(value: string): string {
-  return value.trim().replace(/^@+/, "").replace(/\s+/g, "");
-}
-
 function readVal(id: string): string {
-  const el = document.getElementById(id) as HTMLInputElement | null;
-  return el?.value ?? "";
-}
-
-function readChecked(id: string): boolean {
-  const el = document.getElementById(id) as HTMLInputElement | null;
-  return el?.checked ?? false;
+  return (document.getElementById(id) as HTMLInputElement | null)?.value ?? "";
 }
 
 const GENERATORS: Record<string, QuickGenerator> = {
   instagram: {
-    logo: QUICK_LOGOS.instagram,
-    statusEmpty: "Preencha o usuário do Instagram para gerar o link.",
-    statusReady: "Link do Instagram gerado e aplicado ao QR.",
+    logo: logo("instagram.svg"),
+    statusEmpty: "Digite o usuário do Instagram.",
+    statusReady: "Link do perfil pronto.",
     build() {
-      const user = normalizeInstagramUser(readVal("instagramUser"));
-      if (!user) return null;
-      return `https://instagram.com/${user}`;
+      const user = readVal("instagramUser").trim().replace(/^@+/, "").replace(/\s+/g, "");
+      return user ? `https://instagram.com/${user}` : null;
     },
   },
 
   whatsapp: {
-    logo: QUICK_LOGOS.whatsapp,
-    statusEmpty: "Preencha o telefone com DDI para gerar o link do WhatsApp.",
-    statusReady: "Link do WhatsApp gerado e aplicado ao QR.",
+    logo: logo("whatsapp.svg"),
+    statusEmpty: "Digite o telefone com DDI e DDD, por exemplo 55 11 99999-9999.",
+    statusReady: "Link do WhatsApp pronto.",
     build() {
       const phone = readVal("whatsappPhone").replace(/\D/g, "");
-      const message = readVal("whatsappMessage");
       if (!phone) return null;
-      const msgPart = message.trim() ? `?text=${encodeURIComponent(message.trim())}` : "";
-      return `https://wa.me/${phone}${msgPart}`;
+      const message = readVal("whatsappMessage").trim();
+      return `https://wa.me/${phone}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
     },
   },
 
   "google-places": {
-    logo: QUICK_LOGOS["google-places"],
-    statusEmpty: "Cole a URL do Google Maps/Places para gerar o QR.",
-    statusReady: "Link do Google Places aplicado ao QR.",
+    logo: logo("google-maps.svg"),
+    statusEmpty: "Cole o link do local no Google Maps.",
+    statusReady: "Link do Google Maps pronto.",
     build() {
-      const url = readVal("googlePlacesUrl").trim();
-      if (!url) return null;
-      return url;
+      return readVal("googlePlacesUrl").trim() || null;
     },
   },
 
   pix: {
-    logo: QUICK_LOGOS.pix,
-    statusEmpty: "Preencha chave, nome e cidade para gerar o Pix.",
-    statusReady: "Payload Pix gerado e aplicado ao QR.",
+    logo: logo("pix-svgrepo-com.svg"),
+    statusEmpty: "Preencha chave, nome do recebedor e cidade.",
+    statusReady: "Pix Copia e Cola pronto para qualquer app de banco.",
     build() {
       return buildPixPayload({
         key: readVal("pixKey"),
@@ -220,91 +221,204 @@ const GENERATORS: Record<string, QuickGenerator> = {
   },
 
   wifi: {
-    logo: QUICK_LOGOS.wifi,
-    statusEmpty: "Preencha o nome da rede (SSID) para gerar o QR WiFi.",
-    statusReady: "QR WiFi gerado e aplicado.",
+    logo: logo("wifi.svg"),
+    statusEmpty: "Digite o nome da rede.",
+    statusReady: "Aponte a câmera para entrar na rede sem digitar a senha.",
     build() {
       return buildWifiPayload({
         ssid: readVal("wifiSsid"),
         password: readVal("wifiPassword"),
         security: (readVal("wifiSecurity") as WifiPayloadInput["security"]) || "WPA",
-        hidden: readChecked("wifiHidden"),
+        hidden: input("wifiHidden").checked,
       });
     },
   },
 };
 
-function toggleWifiPasswordField(): void {
-  const security = (document.getElementById("wifiSecurity") as HTMLSelectElement | null)?.value ?? "WPA";
-  const wrap = document.getElementById("wifiPasswordWrap");
-  if (wrap) wrap.hidden = security === "nopass";
+function currentType(): string {
+  return document.querySelector<HTMLInputElement>('input[name="quickType"]:checked')?.value ?? "";
 }
 
-function updateFieldsets(type: string): void {
-  const manual = document.getElementById("fieldsetManual");
-  if (manual) manual.hidden = Boolean(type);
-
-  for (const el of document.querySelectorAll<HTMLElement>(".quick-fieldset")) {
-    const match = el.id.replace("fieldset", "").toLowerCase();
-    el.hidden = match !== type;
-  }
-}
+// O textarea guarda o payload dos atalhos; isto preserva o que o usuário digitou no modo manual.
+let manualText = "";
+let lastType = "";
 
 function applyQuickType(container: HTMLElement): void {
-  const type = (document.getElementById("quickType") as HTMLSelectElement).value;
-  const status = document.getElementById("quickStatus");
+  const type = currentType();
+  const status = $("quickStatus");
+  const data = $<HTMLTextAreaElement>("data");
 
-  updateFieldsets(type);
+  if (type !== lastType) {
+    if (!lastType) manualText = data.value;
+    if (!type) data.value = manualText;
+    lastType = type;
+  }
 
-  // modo manual
+  for (const el of document.querySelectorAll<HTMLElement>("[data-quick-type]")) {
+    el.hidden = el.dataset.quickType !== type;
+  }
+
   if (!type) {
     if (autoLogoActive) {
       storedLogo = null;
       autoLogoActive = false;
     }
-    if (status) status.textContent = "Modo manual ativo. Digite uma URL ou texto no campo abaixo.";
+    status.textContent = "";
+    delete status.dataset.state;
+    setEmpty(!$<HTMLTextAreaElement>("data").value.trim());
     syncNow(container);
     return;
   }
 
-  // aplica logo automático
-  if (QUICK_LOGOS[type]) {
-    storedLogo = QUICK_LOGOS[type];
-    autoLogoActive = true;
-  }
-
-  // toggle campo senha wifi (se aplicável)
-  if (type === "wifi") toggleWifiPasswordField();
-
   const gen = GENERATORS[type];
   if (!gen) return;
 
+  // O logo do serviço só entra se o usuário não tiver enviado um logo próprio.
+  if (!storedLogo || autoLogoActive) {
+    storedLogo = gen.logo;
+    autoLogoActive = true;
+  }
+
+  if (type === "wifi") {
+    $("wifiPasswordWrap").hidden = readVal("wifiSecurity") === "nopass";
+  }
+
   const payload = gen.build();
+  status.textContent = payload ? gen.statusReady : gen.statusEmpty;
+  status.dataset.state = payload ? "ok" : "pending";
+  setEmpty(!payload);
   if (!payload) {
-    if (status) status.textContent = gen.statusEmpty;
+    syncNow(container);
     return;
   }
 
-  (document.getElementById("data") as HTMLTextAreaElement).value = payload;
-  if (status) status.textContent = gen.statusReady;
+  $<HTMLTextAreaElement>("data").value = payload;
   syncNow(container);
+}
+
+/* Logo */
+
+function readFileAsDataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+async function useLogoFile(container: HTMLElement, file: File | undefined): Promise<void> {
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showToast("Escolha um arquivo de imagem.");
+    return;
+  }
+  storedLogo = await readFileAsDataUrl(file);
+  autoLogoActive = false;
+  $("logoName").textContent = file.name;
+  syncNow(container);
+  showToast("Logo aplicado");
+}
+
+function initDropzone(container: HTMLElement): void {
+  const zone = $("dropzone");
+  const fileInput = input("logo");
+
+  fileInput.addEventListener("change", () => void useLogoFile(container, fileInput.files?.[0]));
+
+  zone.addEventListener("dragover", (ev) => {
+    ev.preventDefault();
+    zone.classList.add("is-dragover");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("is-dragover"));
+  zone.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    zone.classList.remove("is-dragover");
+    void useLogoFile(container, ev.dataTransfer?.files[0]);
+  });
+
+  $("clearLogo").addEventListener("click", () => {
+    storedLogo = null;
+    autoLogoActive = false;
+    fileInput.value = "";
+    $("logoName").textContent = "Arraste uma imagem ou clique para escolher";
+    syncNow(container);
+    showToast("Logo removido");
+  });
+}
+
+/* Exportação */
+
+/** Exportar exige o tipo de desenho certo; troca a prévia temporariamente e restaura depois. */
+async function withDrawType<T>(container: HTMLElement, type: DrawType, fn: () => Promise<T>): Promise<T> {
+  const drawSel = select("drawType");
+  const previous = drawSel.value;
+  if (previous !== type) {
+    drawSel.value = type;
+    syncNow(container);
+  }
+  try {
+    return await fn();
+  } finally {
+    if (previous !== type) {
+      drawSel.value = previous;
+      syncNow(container);
+    }
+  }
+}
+
+function fileName(): string {
+  return `qr-${currentType() || "code"}`;
+}
+
+function initExport(container: HTMLElement): void {
+  $("downloadPng").addEventListener("click", async () => {
+    const cfg = readConfig();
+    const ok = await withDrawType(container, "canvas", () => downloadPng(fileName(), cfg.frameBorderRadius));
+    if (ok) showToast("PNG baixado");
+  });
+
+  $("downloadSvg").addEventListener("click", async () => {
+    const cfg = readConfig();
+    const ok = await withDrawType(container, "svg", () =>
+      downloadSvg(fileName(), cfg.frameBorderRadius, clampedQrSize(cfg.width)),
+    );
+    if (ok) showToast("SVG baixado");
+  });
+
+  $("copyPng").addEventListener("click", async () => {
+    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+      showToast("Seu navegador não permite copiar imagens. Use Baixar PNG.");
+      return;
+    }
+    const cfg = readConfig();
+    try {
+      // O Safari exige que o ClipboardItem seja criado dentro do clique, por isso a Promise vai direto nele.
+      const blob = withDrawType(container, "canvas", () => getPngBlob(cfg.frameBorderRadius)).then((b) => {
+        if (!b) throw new Error("PNG indisponível");
+        return b;
+      });
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      showToast("Imagem copiada");
+    } catch {
+      showToast("Não foi possível copiar. Use Baixar PNG.");
+    }
+  });
 }
 
 /* Init */
 
 export function initBindings(): void {
-  const container = $("qrContainer") as HTMLElement;
+  const container = $("qrContainer");
   fillSelect("dotType", dotTypes);
   fillSelect("cornersSquareType", cornerSquareTypes);
   fillSelect("cornersDotType", cornerDotTypes);
 
   applyConfigToForm(defaultConfig);
-  updateLabels(defaultConfig);
-  syncQr(container, defaultConfig);
-  applyPreviewFrame(container, defaultConfig.frameBorderRadius);
+  // Começa vazio no modo manual: o usuário vê o estado "preencha" em vez de um QR de example.com.
+  $<HTMLTextAreaElement>("data").value = "";
 
   const onChange = () => scheduleSync(container);
-
   const styleIds = [
     "width",
     "margin",
@@ -322,19 +436,20 @@ export function initBindings(): void {
     "hideBgDots",
     "imageSize",
   ];
-
   for (const id of styleIds) {
-    document.getElementById(id)?.addEventListener("input", onChange);
-    document.getElementById(id)?.addEventListener("change", onChange);
+    $(id).addEventListener("input", onChange);
+    $(id).addEventListener("change", onChange);
   }
 
-  // Conteúdo manual
-  document.getElementById("data")?.addEventListener("input", onChange);
+  $("data").addEventListener("input", () => {
+    setEmpty(!$<HTMLTextAreaElement>("data").value.trim());
+    onChange();
+  });
 
-  // Tipo rápido: change dispara reestruturação completa
-  document.getElementById("quickType")?.addEventListener("change", () => applyQuickType(container));
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="quickType"]')) {
+    radio.addEventListener("change", () => applyQuickType(container));
+  }
 
-  // Campos de todos os geradores rápidos: input re-gera payload
   const quickInputIds = [
     "instagramUser",
     "whatsappPhone",
@@ -351,73 +466,24 @@ export function initBindings(): void {
     "wifiSecurity",
     "wifiHidden",
   ];
-
   for (const id of quickInputIds) {
-    document.getElementById(id)?.addEventListener("input", () => applyQuickType(container));
-    document.getElementById(id)?.addEventListener("change", () => applyQuickType(container));
+    $(id).addEventListener("input", () => applyQuickType(container));
+  }
+  $("wifiSecurity").addEventListener("change", () => applyQuickType(container));
+  $("wifiHidden").addEventListener("change", () => applyQuickType(container));
+
+  for (const preset of document.querySelectorAll<HTMLButtonElement>(".preset")) {
+    preset.addEventListener("click", () => {
+      const { fg = "#111827", corner = fg, bg = "#ffffff" } = preset.dataset;
+      input("dotsColor").value = fg;
+      input("cornersDotColor").value = fg;
+      input("cornersSquareColor").value = corner;
+      input("bgColor").value = bg;
+      syncNow(container);
+    });
   }
 
-  // Estado inicial
+  initDropzone(container);
+  initExport(container);
   applyQuickType(container);
-
-  document.getElementById("logo")?.addEventListener("change", async (ev) => {
-    const input = ev.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) {
-      storedLogo = null;
-      autoLogoActive = false;
-      syncNow(container);
-      return;
-    }
-    const dataUrl = await readFileAsDataUrl(file);
-    storedLogo = dataUrl;
-    autoLogoActive = false;
-    syncNow(container);
-  });
-
-  document.getElementById("clearLogo")?.addEventListener("click", () => {
-    storedLogo = null;
-    autoLogoActive = false;
-    (document.getElementById("logo") as HTMLInputElement).value = "";
-    syncNow(container);
-  });
-
-  document.getElementById("downloadPng")?.addEventListener("click", async () => {
-    const drawSel = document.getElementById("drawType") as HTMLSelectElement;
-    const previous = drawSel.value;
-    if (previous !== "canvas") {
-      drawSel.value = "canvas";
-      syncNow(container);
-    }
-    const cfg = readConfig();
-    await downloadPng("qr-code", cfg.frameBorderRadius);
-    if (previous !== "canvas") {
-      drawSel.value = previous;
-      syncNow(container);
-    }
-  });
-
-  document.getElementById("downloadSvg")?.addEventListener("click", async () => {
-    const drawSel = document.getElementById("drawType") as HTMLSelectElement;
-    const previous = drawSel.value;
-    if (previous !== "svg") {
-      drawSel.value = "svg";
-      syncNow(container);
-    }
-    const cfg = readConfig();
-    await downloadSvg("qr-code", cfg.frameBorderRadius, clampedQrSize(cfg.width));
-    if (previous !== "svg") {
-      drawSel.value = previous;
-      syncNow(container);
-    }
-  });
-}
-
-function readFileAsDataUrl(file: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
 }
